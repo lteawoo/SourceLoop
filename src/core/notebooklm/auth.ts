@@ -33,7 +33,7 @@ export async function setupNotebookAuth(input: SetupNotebookAuthInput): Promise<
 
   try {
     const page = await openNotebookPage(context, NOTEBOOKLM_DEFAULT_URL);
-    await page.waitForURL(/^https:\/\/notebooklm\.google\.com\//, {
+    await page.waitForURL(/^https:\/\/notebook(?:lm)?\.google\.com\/(?!trynow(?:[/?#]|$))/, {
       timeout: (input.timeoutMinutes ?? 10) * 60 * 1000
     });
 

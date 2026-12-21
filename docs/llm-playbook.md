@@ -46,7 +46,9 @@ The agent should avoid guessing hidden state when the CLI can report it directly
 - When asking for the topic, mention that planning defaults to 10 questions unless the user wants another count
 - If the user provided a topic but no sources, ask which sources to use before collecting or importing anything
 - When the topic is first set, confirm whether to keep the default 10-question plan or use another count
-- Prefer `sourceloop plan-context --json` once the NotebookLM notebook summary is visible
+- After imports, run `sourceloop notebook-source sync --notebook <binding-id> --json`. For video references include `--timestamps` to open YouTube transcripts in Chrome before asking questions.
+- Check zero-length sources and the `resolutionStatus` of citations. Report unresolved evidence and never invent a timestamp.
+- Prefer `sourceloop plan-context <topic-id> --json` once the NotebookLM notebook summary is visible
 - Have the active agent author question JSON from that planning context, then submit it with `sourceloop plan ... --questions-file - --json`
 - Use `--questions-file` only as an active-agent or manual override input
 - Do not autonomously search the web or choose source materials unless the user explicitly asked the agent to find sources

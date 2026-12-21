@@ -1,3 +1,7 @@
+import { syncSources } from "../core/citations/sync.js";
+import { loadChromeAttachTarget } from "../core/attach/manage-targets.js";
+import { defaultNotebookBrowserSessionFactory } from "../core/notebooklm/browser-agent.js";
+import { loadNotebookBinding } from "../core/runs/load-artifacts.js";
 import { Command } from "commander";
 import {
   declareNotebookSourceManifest,
@@ -94,3 +98,26 @@ function parsePositiveInteger(value: string): number {
 function collectValue(value: string, previous: string[]): string[] {
   return [...previous, value.trim()].filter(Boolean);
 }
+
+notebookSourceCommand
+  .command("sync")
+  .description("Archive the current notebook's visible sources and build its citation index")
+  .requiredOption("--notebook <binding-id>", "notebook binding")
+  .option("--timestamps", "open YouTube transcripts in this Chrome session to match video times")
+  .option("--json", "emit machine-readable JSON")
+  .action(async (options: { notebook: string; timestamps?: boolean; json?: boolean }) => {
+    const { workspace, binding } = await loadNotebookBinding(options.notebook);
+    if (!binding.attachTargetId) throw new Error("This notebook needs an attached Chrome target.");
+    const { target } = await loadChromeAttachTarget(binding.attachTargetId);
+    const session = await defaultNotebookBrowserSessionFactory.createSession({ target });
+    try {
+      await session.preflight(binding.notebookUrl);
+      if (!session.scanSources) throw new Error("Browser source scanning unavailable");
+      const sources = await session.scanSources(Boolean(options.timestamps));
+      const results = await syncSources(workspace, binding, sources);
+      if (options.json) writeJsonOutput(results);
+      else for (const item of results) writeTextOutput(item.title + " — " + item.characters + " characters, " + item.cues + " cues");
+    } finally {
+      await session.close();
+    }
+  });

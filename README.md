@@ -238,9 +238,10 @@ sourceloop notebook-import \
   --url "https://youtube.com/watch?v=..." \
   --json
 
-sourceloop plan topic-ai-agents-market --max-questions 10 --json
+sourceloop notebook-source sync --notebook <managed-notebook-binding-id> --timestamps --json
+sourceloop plan-context topic-ai-agents-market --max-questions 10 --json
 
-# or persist AI-authored questions first, then import them into the plan
+# Have the agent write ai-questions.json from the context, then import it
 sourceloop plan \
   topic-ai-agents-market \
   --questions-file ./ai-questions.json \
@@ -323,10 +324,21 @@ sourceloop chrome launch --name work-chrome
 sourceloop attach validate attach-work-chrome
 sourceloop notebook-create --name "AI Agents" --topic-id topic-ai-agents-market --attach-target attach-work-chrome --json
 sourceloop notebook-import --notebook <managed-notebook-binding-id> --url "https://youtube.com/watch?v=..." --json
-sourceloop plan topic-ai-agents-market --max-questions 10 --json
+sourceloop notebook-source sync --notebook <managed-notebook-binding-id> --timestamps --json
+sourceloop plan-context topic-ai-agents-market --max-questions 10 --json
 sourceloop plan topic-ai-agents-market --questions-file ./ai-questions.json --json
 sourceloop run <run-id> --json
 ```
+
+## Follow an answer back to the source
+
+Open `vault/` in Obsidian. Click a numbered reference in an answer, brief or outline to jump to its quoted passage in a source note. When a YouTube transcript matches, the heading above the passage links to the first matching caption. Keep the source note and its block IDs when moving a vault.
+
+- Run `sourceloop notebook-source sync --notebook <binding-id> --json` after changing the notebook. This reads visible source text into local notes. Check the character counts. Zero means the source was not readable during sync.
+- Add `--timestamps` **before running questions** to open YouTube transcript pages in the attached browser. This can affect account history. The command caches caption text locally. An unavailable transcript or ambiguous match leaves the source link without a time.
+- Browser runs attempt a basic sync when the index is absent or incomplete. A sync does not rewrite old answer files. Run it explicitly before `import-latest` on a new notebook.
+- An unresolved or ambiguous citation stays in the answer note. Check its excerpt before relying on it. For sources added outside SourceLoop, the original URL may be unknown. The source note then points back to the notebook.
+- The CLI accepts both `notebooklm.google.com` and `notebook.google.com`. If a source is still processing, wait until it can be selected and sync again.
 
 ## Vault Layout
 

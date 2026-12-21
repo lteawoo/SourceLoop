@@ -1,6 +1,6 @@
 {
   "name": "sourceloop",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "NotebookLM-centered research orchestration pipeline",
   "license": "MIT",
   "type": "module",

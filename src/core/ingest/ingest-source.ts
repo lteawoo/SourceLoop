@@ -1,4 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { loadWorkspace } from "../workspace/load-workspace.js";
@@ -52,12 +53,13 @@ type DraftSource = SourceDocument & {
 
 async function ingestFile(inputPath: string, cwd: string, capturedAt: string, topicId?: string): Promise<DraftSource> {
   const absolutePath = path.resolve(cwd, inputPath);
-  const content = await readFile(absolutePath, "utf8");
+  const pdf = path.extname(absolutePath).toLowerCase() === ".pdf";
+  const content = pdf ? "[Open PDF](" + pathToFileURL(absolutePath).href + ")" : await readFile(absolutePath, "utf8");
   const title = normalizeObsidianText(path.basename(absolutePath, path.extname(absolutePath)));
 
   return {
     id: createSourceId(),
-    type: "file",
+    type: pdf ? "pdf" : "file",
     sourceUri: absolutePath,
     title,
     topicId,

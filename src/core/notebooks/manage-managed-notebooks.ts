@@ -1,3 +1,4 @@
+import { indexSources } from "../citations/archive.js";
 import { access, mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { slugify } from "../../lib/slugify.js";
@@ -235,6 +236,11 @@ export async function importIntoManagedNotebook(
   }
 
   const now = new Date().toISOString();
+  const title = browserResult.sourceTitle ?? resolvedTitle;
+  const [archived] = browserResult.status === "imported"
+    ? await indexSources(workspace, binding, [{ title, uri: sourceUri, text: "" }])
+    : [];
+  const linkedSource = resolvedSource ?? (archived ? await loadSourceDocument(archived.id, input.cwd) : undefined);
   const managedImport = managedNotebookImportSchema.parse({
     id: importId,
     type: "managed_notebook_import",
@@ -242,9 +248,9 @@ export async function importIntoManagedNotebook(
     notebookBindingId: binding.id,
     managedNotebookSetupId: setup.setup.id,
     originType: resolvedSource ? "source_artifact" : "remote_url",
-    ...(resolvedSource ? { sourceId: resolvedSource.id } : {}),
+    ...(linkedSource ? { sourceId: linkedSource.id } : {}),
     sourceUri,
-    title: resolvedTitle,
+    title,
     importKind,
     status: browserResult.status,
     ...(browserResult.failureReason ? { failureReason: browserResult.failureReason } : {}),
@@ -256,7 +262,7 @@ export async function importIntoManagedNotebook(
   await writeJsonFile(jsonPath, managedImport);
   await writeFile(
     note.absolutePath,
-    buildManagedNotebookImportMarkdown(workspace, managedImport, topic, binding, setup.setup, resolvedSource),
+    buildManagedNotebookImportMarkdown(workspace, managedImport, topic, binding, setup.setup, linkedSource),
     "utf8"
   );
   await refreshTopicArtifacts(topic.id, workspace.rootDir);

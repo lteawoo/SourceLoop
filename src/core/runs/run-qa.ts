@@ -1,3 +1,4 @@
+import { citationLink, renderCitations, resolveCitations } from "../citations/archive.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getRunPaths } from "../vault/paths.js";
@@ -231,6 +232,7 @@ export async function importLatestAnswerIntoRun(
 }
 
 function assertNotebookLMAnswerIsMeaningful(answerText: string, questionId: string): void {
+  if (!answerText.trim()) throw new Error("Empty NotebookLM answer for " + questionId);
   if (isLikelyNotebookLMPlaceholderAnswerText(answerText)) {
     throw new Error(`NotebookLM returned a loading placeholder for question ${questionId}: ${answerText}`);
   }
@@ -342,12 +344,13 @@ function resolveImportQuestion(
     if (!explicitQuestion) {
       throw new Error(`Question ${explicitQuestionId} does not exist in run ${batch.id}.`);
     }
+    if (completed.has(explicitQuestionId)) throw new Error("Already archived question " + explicitQuestionId);
     return explicitQuestion;
   }
 
   const nextQuestion = batch.questions.find((question) => !completed.has(question.id));
   if (!nextQuestion) {
-    throw new Error(`Run ${batch.id} already has archived answers for every planned question. Use --question-id to overwrite is not supported.`);
+    throw new Error(`Run ${batch.id} already has archived answers for every planned question.`);
   }
 
   return nextQuestion;
@@ -393,6 +396,7 @@ async function writeExchangeArtifact(input: {
   answer: NotebookRunnerAnswer;
 }): Promise<QAExchange> {
   const createdAt = new Date().toISOString();
+  const followUp = input.answer.answer.match(/\n\n(💡[^\n]+[?？])\s*$/u);
   const exchange = qaExchangeSchema.parse({
     id: `${input.runId}-${input.questionId}`,
     type: "qa_exchange",
@@ -401,8 +405,9 @@ async function writeExchangeArtifact(input: {
     notebookBindingId: input.notebookBindingId,
     questionId: input.questionId,
     question: input.question,
-    answer: input.answer.answer,
-    citations: input.answer.citations,
+    answer: followUp ? input.answer.answer.slice(0, followUp.index).trim() : input.answer.answer,
+    ...(followUp ? { followUp: followUp[1] } : {}),
+    citations: await resolveCitations(input.workspace, input.notebookBindingId, input.answer.citations),
     createdAt,
     answerSource: input.answer.answerSource
   });
@@ -426,18 +431,23 @@ function buildExchangeMarkdown(
   batch: QuestionBatch,
   notebookName: string
 ): string {
-  const linkedAnswer = linkCitationAnchors(exchange.answer);
+  const linkedAnswer = renderCitations(exchange.answer, exchange.citations, true);
   const citationLines =
     exchange.citations.length === 0
       ? ["- No citations captured"]
       : exchange.citations.map((citation) => {
-          const parts = [citation.label];
+          const direct = citationLink(citation);
+          const parts = [direct ?? citation.label];
+          if (citation.sourceTitle) parts.push(citation.sourceTitle);
+          if (citation.resolutionStatus && !direct) parts.push("(" + citation.resolutionStatus + ")");
           if (citation.sourcePath) {
             parts.push(`(${citation.sourcePath})`);
           } else if (citation.href) {
             parts.push(`(${citation.href})`);
           }
-          if (citation.note) {
+          if (citation.excerpt && !direct) {
+            parts.push("- " + citation.excerpt.replace(/\s+/g, " "));
+          } else if (!direct && citation.note) {
             parts.push(`- ${citation.note}`);
           }
           return `- ${parts.join(" ")} ^citation-${citation.label}`;
@@ -464,7 +474,7 @@ ${exchange.question}
 ## NotebookLM Answer
 ${linkedAnswer}
 
-## Citations
+${exchange.followUp ? "## Follow-up\n" + exchange.followUp + "\n\n" : ""}## Citations
 ${citationLines.join("\n")}
 
 ## Links
@@ -531,20 +541,4 @@ ${citationLines.join("\n")}
       notebookName
     )}`
   );
-}
-
-function linkCitationAnchors(answer: string): string {
-  return answer.replace(/\[(\d+)\]/g, (match, label: string, offset: number, source: string) => {
-    const linked = `[[#^citation-${label}|[${label}]]]`;
-    if (offset === 0) {
-      return linked;
-    }
-
-    const previousChar = source[offset - 1] ?? "";
-    if (/\s/.test(previousChar)) {
-      return linked;
-    }
-
-    return ` ${linked}`;
-  });
 }

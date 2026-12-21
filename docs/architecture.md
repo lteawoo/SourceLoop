@@ -224,23 +224,22 @@ topic_tags:
 ```bash
 sourceloop init
 sourceloop ingest <uri-or-path>
-sourceloop notebook-pack <topic>
-sourceloop plan <topic>
-sourceloop capture <run-id>
+sourceloop notebook-import --notebook <binding-id> --source-id <source-id>
+sourceloop notebook-source sync --notebook <binding-id> --timestamps --json
+sourceloop plan-context <topic-id> --json
+sourceloop plan <topic-id> --questions-file questions.json --json
+sourceloop run <run-id> --json
 sourceloop compose <run-id> --format brief
 ```
 
-## Data Flow
+## Source identity and citation resolution
 
-1. Raw source material enters through `ingest`.
-2. SourceLoop writes a canonical Markdown version into the local vault.
-3. `notebook-pack` gathers relevant sources into a topic bundle and writes a manifest for NotebookLM upload.
-4. The operator uploads the bundle contents into a NotebookLM notebook.
-5. `plan` generates a structured question tree for that topic and stores the run locally.
-6. The operator or agent asks those questions in NotebookLM.
-7. `capture` stores answers, citations, and notes back into the local workspace.
-8. `compose` turns captured Q&A into downstream research artifacts.
-9. Final expression is reviewed and reshaped by a human.
+1. The browser reads the source panel separately from chat. A managed file reuses its source URI. YouTube watch, short and embed URLs share a video ID. A source without a known URI uses the notebook, title and text to identify its snapshot.
+2. Source notes under `vault/sources` preserve previous snapshots and quoted blocks. The per-binding cache under `.sourceloop/source-index` contains source metadata, retrieved text and any caption cues. Treat both directories as private research data.
+3. The browser waits for a final answer, expands collapsed markers and reads the citation paragraphs in order. The exchange JSON keeps the full excerpt even if resolution fails.
+4. A unique title and excerpt match in that notebook yields `sourceId`, `sourceNote` and `segmentId`. Ambiguous and missing evidence remain local. Optional fields keep earlier exchanges readable.
+5. With timestamp sync enabled, a unique match across caption cues after NFC and whitespace normalization yields `startSeconds`. The passage can share its first cue with another citation. The time is a caption boundary.
+6. Answers, briefs and outlines link directly to the same Obsidian block. The block heading links to playback when available. Repeated identical evidence with the same timing reuses its anchor.
 
 ## Proposed Structure
 

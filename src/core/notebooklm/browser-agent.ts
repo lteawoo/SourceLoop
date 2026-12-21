@@ -1,3 +1,4 @@
+import { scanNotebookSources, type ScannedSource } from "../citations/scan.js";
 import { access } from "node:fs/promises";
 import { spawn, type ChildProcess } from "node:child_process";
 import net from "node:net";
@@ -174,6 +175,7 @@ export type ManagedNotebookBrowserImportInput = ({
     }));
 
 export type ManagedNotebookBrowserImportResult = {
+  sourceTitle?: string;
   status: ManagedNotebookImportStatus;
   failureReason?: string;
 };
@@ -190,6 +192,7 @@ export type NotebookLMImportSuccessCandidate = {
 };
 
 export interface NotebookBrowserSession {
+  scanSources?(timestamps: boolean): Promise<ScannedSource[]>;
   preflight(notebookUrl?: string): Promise<void>;
   capturePlanningSnapshot(notebookUrl: string): Promise<NotebookPlanningSnapshot>;
   askQuestion(question: PlannedQuestion): Promise<{ answer: string; citations: CitationReference[] }>;
@@ -299,11 +302,15 @@ async function createPlaywrightNotebookBrowserSession(input: {
 
       if (notebookUrl) {
         await ensureNotebookAccessible(activePage);
+        ensureNotebookTargetMatch(activePage.url(), notebookUrl);
         await waitForNotebookSettled(activePage);
         return;
       }
 
       await ensureNotebookHomeAccessible(activePage);
+    },
+    async scanSources(timestamps) {
+      return scanNotebookSources(await ensurePage(), timestamps);
     },
     async capturePlanningSnapshot(notebookUrl: string): Promise<NotebookPlanningSnapshot> {
       const activePage = await ensurePage(notebookUrl);
@@ -314,6 +321,7 @@ async function createPlaywrightNotebookBrowserSession(input: {
         await openNotebookPage(activePage, notebookUrl);
       }
 
+      ensureNotebookTargetMatch(activePage.url(), notebookUrl);
       await ensureNotebookAccessible(activePage);
       await waitForNotebookSettled(activePage);
 
@@ -434,6 +442,8 @@ async function createPlaywrightNotebookBrowserSession(input: {
         ensureNotebookTargetMatch(activePage.url(), input.notebookUrl);
       }
       const importSurface = await waitForNotebookImportSurface(activePage);
+      const titles = activePage.locator('[data-testid="source-item-title"]');
+      const before = await titles.allInnerTexts();
       const baselineCandidates = await captureImportSuccessCandidates(activePage).catch(() => []);
       const baselineSourceCount = await captureVisibleSourceCount(activePage).catch(() => undefined);
 
@@ -467,7 +477,7 @@ async function createPlaywrightNotebookBrowserSession(input: {
           await clickFirstVisibleLocator(activePage, NOTEBOOKLM_IMPORT_SUBMIT_SELECTORS, "Could not find a NotebookLM import submit control.");
         }
 
-        return await waitForImportOutcome(
+        const outcome = await waitForImportOutcome(
           activePage,
           baselineCandidates,
           baselineSourceCount,
@@ -475,6 +485,36 @@ async function createPlaywrightNotebookBrowserSession(input: {
           importSurface,
           30_000
         );
+        if (outcome.status !== "imported") return outcome;
+        // URLs and file names can be replaced by the final title during processing.
+        // Re-read the list rather than holding a locator keyed by the temporary title.
+        const deadline = Date.now() + 45_000;
+        let stableTitle = "";
+        while (Date.now() < deadline) {
+          const rows = await activePage.locator('[data-testid="source-item"]').evaluateAll(nodes =>
+            nodes.map(node => {
+              const row = node as unknown as {
+                querySelector(selector: string): { innerText: string } | null;
+                getAttribute(name: string): string | null;
+              };
+              return {
+                title: row.querySelector('[data-testid="source-item-title"]')?.innerText.trim(),
+                pending: Boolean(row.querySelector("mat-progress-spinner")),
+                failed: row.getAttribute("data-error") === "true"
+              };
+            })
+          );
+          if (!rows.length && !before.length) return outcome;
+          const added = rows.filter(row => row.title && !before.includes(row.title));
+          const row = added.length === 1 ? added[0] : undefined;
+          if (row?.failed) return { status: "failed", failureReason: "Notebook rejected this source." };
+          if (row?.title && !row.pending && row.title === stableTitle) {
+            return { ...outcome, sourceTitle: row.title };
+          }
+          stableTitle = row && !row.pending ? row.title ?? "" : "";
+          await sleep(500);
+        }
+        return { status: "queued" };
       } catch (error) {
         return {
           status: "failed",
@@ -506,6 +546,10 @@ async function findReusableNotebookPage(context: BrowserContext, notebookUrl: st
   }
 
   return context.pages().find((candidatePage) => isNotebookPageMatch(candidatePage.url(), notebookUrl));
+}
+
+export function isNotebookAppUrl(url: string): boolean {
+  return /^https:\/\/notebook(?:lm)?\.google\.com\/(?!trynow(?:[/?#]|$))/.test(url);
 }
 
 export function isNotebookPageMatch(currentUrl: string, notebookUrl: string): boolean {
@@ -617,7 +661,7 @@ export function didImportProducePlanningSnapshotEvidence(
 }
 
 function normalizeNotebookPlanningTitle(pageTitle: string): string | undefined {
-  const normalized = normalizeControlText(pageTitle).replace(/\s*-\s*NotebookLM$/i, "").trim();
+  const normalized = normalizeControlText(pageTitle).replace(/\s*-\s*(?:NotebookLM|Gemini Notebook)$/i, "").trim();
   return normalized || undefined;
 }
 
@@ -680,7 +724,7 @@ function extractNotebookPlanningSummaryBody(bodyText: string): string | undefine
 
 function normalizeNotebookPath(url: string): string | undefined {
   try {
-    return canonicalizeNotebookUrl(url).replace(/\?.*$/, "");
+    return canonicalizeNotebookUrl(url).replace("https://notebooklm.google.com/", "https://notebook.google.com/").replace(/\?.*$/, "");
   } catch {
     return undefined;
   }
@@ -928,8 +972,8 @@ async function ensureNotebookHomeAccessible(page: Page): Promise<void> {
   await sleep(750);
 
   const currentUrl = page.url();
-  if (!currentUrl.startsWith("https://notebooklm.google.com/")) {
-    if (currentUrl.includes("accounts.google.com")) {
+  if (!isNotebookAppUrl(currentUrl)) {
+    if (currentUrl.startsWith("https://accounts.google.com/") || currentUrl.startsWith("https://notebook.google.com/trynow")) {
       throw new ChromeAttachValidationError(
         "notebooklm_sign_in_required",
         "Chrome is reachable, but NotebookLM redirected to Google sign-in. Sign in to NotebookLM in this Chrome target first."
@@ -948,8 +992,8 @@ async function ensureNotebookPageAccessible(page: Page): Promise<void> {
   await sleep(750);
 
   const currentUrl = page.url();
-  if (!currentUrl.startsWith("https://notebooklm.google.com/")) {
-    if (currentUrl.includes("accounts.google.com")) {
+  if (!isNotebookAppUrl(currentUrl)) {
+    if (currentUrl.startsWith("https://accounts.google.com/") || currentUrl.startsWith("https://notebook.google.com/trynow")) {
       throw new ChromeAttachValidationError(
         "notebooklm_sign_in_required",
         "Chrome is reachable, but NotebookLM redirected to Google sign-in. Sign in to NotebookLM in this Chrome target first."
@@ -1253,6 +1297,20 @@ async function getLatestResponseElement(page: Page): Promise<ElementHandle | nul
   return null;
 }
 
+async function isFinishedResponse(element: ElementHandle): Promise<boolean> {
+  if (!(await element.isVisible())) return false;
+  return element.evaluate((node) => {
+    const root = node as unknown as {
+      closest(selector: string): { querySelectorAll(selector: string): Iterable<{innerText:string}> } | null;
+      ownerDocument: { querySelector(selector: string): { innerText: string } | null };
+    };
+    const submit = root.ownerDocument.querySelector('[data-testid="chat-submit-button"]');
+    if (submit?.innerText.trim() === "stop") return false;
+    const answer = root.closest('[data-testid="chat-answer"]');
+    return !answer || [...answer.querySelectorAll("button")].some(button => /^(thumb_up|thumb_down|copy)$/.test(button.innerText.trim()));
+  });
+}
+
 async function waitForLatestVisibleResponse(page: Page, timeout: number): Promise<ElementHandle | null> {
   const deadline = Date.now() + timeout;
 
@@ -1261,7 +1319,7 @@ async function waitForLatestVisibleResponse(page: Page, timeout: number): Promis
     const latestElement = await getLatestResponseElement(page);
     if (latestElement) {
       try {
-        if (await latestElement.isVisible()) {
+        if (await isFinishedResponse(latestElement)) {
           const text = extractNormalizedAnswerFromSnapshot(await collectResponseTextSnapshot(latestElement));
           if (text && !isLikelyNotebookLMPlaceholderAnswerText(text)) {
             return latestElement;
@@ -1310,7 +1368,7 @@ async function waitForStableLatestResponse(page: Page, previousAnswer: string | 
     for (const selector of NOTEBOOKLM_RESPONSE_SELECTORS) {
       const elements = await page.$$(selector);
       const candidate = elements[elements.length - 1];
-      if (!candidate) {
+      if (!candidate || !(await isFinishedResponse(candidate))) {
         continue;
       }
 
@@ -1425,7 +1483,7 @@ async function waitForStableCitationMetadata(element: ElementHandle, timeoutMs =
 }
 
 export function countRichNotebookLMCitations(citations: CitationReference[]): number {
-  return citations.filter((citation) => hasNotebookLMCitationSnippet(citation.note)).length;
+  return citations.filter((citation) => citation.excerpt || hasNotebookLMCitationSnippet(citation.note)).length;
 }
 
 export function shouldRetryNotebookLMCitationCapture(citations: CitationReference[]): boolean {
@@ -1532,16 +1590,10 @@ async function collectResponseTextSnapshot(element: ElementHandle): Promise<Note
       };
 
       const bodyTexts = dedupe(
-        selectors.answerBodySelectors.flatMap((selector) =>
-          queryAll(root as QueryableNode, selector).map((node) => {
-            const elementNode = node as QueryableNode;
-            const text = normalize(serializeBodyNode(elementNode));
-            if (!text) {
-              return "";
-            }
-            return text;
-          })
-        ),
+        queryAll(root as QueryableNode, selectors.answerBodySelectors.join(",")).map((node) => {
+          const elementNode = node as QueryableNode;
+          return normalize(serializeBodyNode(elementNode));
+        }),
         (item) => item
       );
 
@@ -1658,16 +1710,10 @@ async function collectResponseSnapshot(page: Page, element: ElementHandle): Prom
       };
 
       const bodyTexts = dedupe(
-        selectors.answerBodySelectors.flatMap((selector) =>
-          queryAll(root as QueryableNode, selector).map((node) => {
-            const elementNode = node as QueryableNode;
-            const text = normalize(serializeBodyNode(elementNode));
-            if (!text) {
-              return "";
-            }
-            return text;
-          })
-        ),
+        queryAll(root as QueryableNode, selectors.answerBodySelectors.join(",")).map((node) => {
+          const elementNode = node as QueryableNode;
+          return normalize(serializeBodyNode(elementNode));
+        }),
         (item) => item
       );
 
@@ -1739,7 +1785,8 @@ async function collectResponseSnapshot(page: Page, element: ElementHandle): Prom
         return popoverText
           ? {
               ...candidate,
-              popoverText
+              popoverText,
+              excerpt: popoverText
             }
           : candidate;
       })
@@ -1918,7 +1965,9 @@ async function captureVisibleCitationPopoverTexts(page: Page): Promise<string[]>
           return "";
         }
 
-        return normalize(element.innerText || element.textContent || "");
+        const popup = node as { querySelectorAll(selector: string): Iterable<{ innerText: string }> };
+        const paragraphs = [...popup.querySelectorAll(".paragraph")].map(p => p.innerText.trim()).filter(Boolean);
+        return paragraphs.length ? paragraphs.join("\n") : normalize(element.innerText || element.textContent || "");
       })
     );
 

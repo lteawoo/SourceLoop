@@ -1,3 +1,4 @@
+import { renderCitations } from "../citations/archive.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadNotebookBinding, loadQuestionBatch, loadRunExchanges } from "../runs/load-artifacts.js";
@@ -108,8 +109,8 @@ function buildOutputMarkdown(
   const topicTitle = normalizeObsidianText(batch.topic, artifact.id);
   const sections = exchanges.map((exchange) =>
     artifact.format === "brief"
-      ? `## ${normalizeObsidianText(exchange.question, exchange.questionId)}\n\n### Summary\n${exchange.answer}\n\n### Support\n- ${toWikiLink(workspace, getExchangeNoteFromArtifact(workspace, exchange).absolutePath, getExchangeNoteFromArtifact(workspace, exchange).title)}`
-      : `## ${normalizeObsidianText(exchange.question, exchange.questionId)}\n\n- Key Answer: ${exchange.answer}\n- Evidence: ${toWikiLink(workspace, getExchangeNoteFromArtifact(workspace, exchange).absolutePath, getExchangeNoteFromArtifact(workspace, exchange).title)}`
+      ? `## ${normalizeObsidianText(exchange.question, exchange.questionId)}\n\n### Summary\n${renderCitations(exchange.answer, exchange.citations)}\n\n### Support\n- ${toWikiLink(workspace, getExchangeNoteFromArtifact(workspace, exchange).absolutePath, getExchangeNoteFromArtifact(workspace, exchange).title)}`
+      : `## ${normalizeObsidianText(exchange.question, exchange.questionId)}\n\n- Key Answer: ${renderCitations(exchange.answer, exchange.citations)}\n- Evidence: ${toWikiLink(workspace, getExchangeNoteFromArtifact(workspace, exchange).absolutePath, getExchangeNoteFromArtifact(workspace, exchange).title)}`
   );
 
   return toFrontmatterMarkdown(

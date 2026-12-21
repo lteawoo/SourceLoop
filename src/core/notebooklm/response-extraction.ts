@@ -6,6 +6,7 @@ export type NotebookLMCitationCandidate = {
   title?: string | null;
   href?: string | null;
   markerId?: string | null;
+  excerpt?: string;
   popoverText?: string | null;
   selector?: string | null;
   dialogLabel?: string | null;
@@ -91,6 +92,7 @@ const NOTEBOOKLM_PLACEHOLDER_ANSWER_TEXTS = new Set([
 ]);
 
 const NOTEBOOKLM_PLACEHOLDER_ANSWER_PATTERNS = [
+  /^(?:자료 탐색 중|소스에서 검색됨|검색 중|답변 생성 중|생각 중|validating .+|searching .+|thinking)(?:\.{3}|…)$/i,
   /^(getting|scanning|evaluating|expanding|documenting)\b.*\.\.\.$/i,
   /^(getting|scanning|evaluating|expanding|documenting)\b.*…$/i
 ] as const;
@@ -238,9 +240,10 @@ function normalizeCitationCandidate(candidate: NotebookLMCitationCandidate): Cit
 
   return {
     label,
+    ...(candidate.excerpt ? { sourceTitle, excerpt: candidate.excerpt } : {}),
     ...(href ? { href } : {}),
     ...(sourcePath ? { sourcePath } : {}),
-    ...(note ? { note } : {})
+    ...(candidate.excerpt && sourceTitle ? { note: sourceTitle } : note ? { note } : {})
   };
 }
 
@@ -282,6 +285,8 @@ function mergeCitationReferences(existing: CitationReference | undefined, next: 
   const mergedNote = pickBetterCitationNote(existing.note, next.note);
 
   return {
+    ...existing,
+    ...(next.excerpt ? { excerpt: next.excerpt, sourceTitle: next.sourceTitle } : {}),
     label: existing.label,
     ...(preferredHref ? { href: preferredHref } : {}),
     ...(preferredSourcePath ? { sourcePath: preferredSourcePath } : {}),
@@ -322,11 +327,6 @@ function normalizeCitationNote(note: string, sourceTitle?: string): string | und
   normalized = normalized.replace(/^["'“”‘’.,;:!?-]+\s*/, "").trim();
   normalized = normalizeCitationNoteSegments(normalized);
   normalized = normalized.replace(/\s+([.,;:!?])/g, "$1").trim();
-
-  const maxLength = 240;
-  if (normalized.length > maxLength) {
-    normalized = `${normalized.slice(0, maxLength).trimEnd()}...`;
-  }
 
   if (!normalized) {
     return sourceTitle ? normalizeLine(sourceTitle) : undefined;

@@ -175,6 +175,7 @@ Use this skill when the current project is a SourceLoop workspace.
 - Local source files: \`sourceloop ingest ...\` then \`sourceloop notebook-import --source-id ...\` (also for the first source on an empty managed notebook)
 - Remote URLs: \`sourceloop notebook-import --url ...\` (also for the first source on an empty managed notebook)
 - For SourceLoop-managed notebooks, treat the requested notebook title as a label only and read the returned binding id from JSON or \`status --json\`
+- After source changes run \`sourceloop notebook-source sync --notebook <binding-id> --json\`. Add \`--timestamps\` for YouTube playback links before running questions.
 - Ready topic with notebook summary visible: \`sourceloop plan-context ... --json\`
 - Have the active agent author questions from the emitted planning context, then run \`sourceloop plan ... --questions-file - --json\`
 - Planned or incomplete run: \`sourceloop run ... --json\`
@@ -357,6 +358,7 @@ Use this skill when the current project is a SourceLoop workspace.
 - Existing NotebookLM URL: \`sourceloop notebook-bind ...\`, then \`sourceloop notebook-source declare ...\`
 - Local source files: \`sourceloop ingest ...\`, then \`sourceloop notebook-import --source-id ...\`
 - Remote URLs: \`sourceloop notebook-import --url ...\`
+- After source changes run \`sourceloop notebook-source sync --notebook <binding-id> --json\`. Add \`--timestamps\` for YouTube playback links before running questions.
 - Ready topic with notebook summary visible: \`sourceloop plan-context ... --json\`
 - Have the active agent author questions from the emitted planning context, then run \`sourceloop plan ... --questions-file - --json\`
 - Planned or incomplete run: \`sourceloop run ... --json\`
@@ -432,6 +434,7 @@ Use this skill when the current project is a SourceLoop workspace.
 - Existing NotebookLM URL: \`sourceloop notebook-bind ...\`, then \`sourceloop notebook-source declare ...\`
 - Local source files: \`sourceloop ingest ...\`, then \`sourceloop notebook-import --source-id ...\`
 - Remote URLs: \`sourceloop notebook-import --url ...\`
+- After source changes run \`sourceloop notebook-source sync --notebook <binding-id> --json\`. Add \`--timestamps\` for YouTube playback links before running questions.
 - Ready topic with notebook summary visible: \`sourceloop plan-context ... --json\`
 - Have the active agent author questions from the emitted planning context, then run \`sourceloop plan ... --questions-file - --json\`
 - Planned or incomplete run: \`sourceloop run ... --json\`

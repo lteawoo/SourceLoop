@@ -1,3 +1,6 @@
+import { readIndex } from "../citations/archive.js";
+import { syncSources } from "../citations/sync.js";
+import { loadWorkspace } from "../workspace/load-workspace.js";
 import type { ChromeAttachTarget } from "../../schemas/attach.js";
 import type { NotebookBinding } from "../../schemas/notebook.js";
 import type { PlannedQuestion } from "../../schemas/run.js";
@@ -30,6 +33,17 @@ export class BrowserAgentNotebookRunnerAdapter implements NotebookRunnerAdapter 
       ...(this.options.showBrowser !== undefined ? { showBrowser: this.options.showBrowser } : {})
     });
     await this.session.preflight(binding.notebookUrl);
+    if (this.session.scanSources) {
+      const ws = await loadWorkspace(this.options.cwd);
+      const entries = await readIndex(ws, binding.id);
+      if (!entries.length || entries.some(e => !e.text)) {
+        try {
+          await syncSources(ws, binding, await this.session.scanSources(false));
+        } catch (error) {
+          console.warn("Source sync incomplete. Unmatched citations will stay local.", error);
+        }
+      }
+    }
 
     return {
       executionMode: "attached_chrome" as const,

@@ -51,6 +51,15 @@ export const questionBatchSchema = z.object({
 });
 
 export const citationReferenceSchema = z.object({
+  sourceTitle: z.string().optional(),
+  excerpt: z.string().optional(),
+  sourceId: z.string().optional(),
+  segmentId: z.string().optional(),
+  sourceNote: z.string().optional(),
+  startSeconds: z.number().int().nonnegative().optional(),
+  matchMethod: z.literal("unique_caption_text").optional(),
+  captionLanguage: z.string().optional(),
+  resolutionStatus: z.enum(["resolved", "unresolved", "ambiguous"]).optional(),
   label: z.string().min(1),
   href: z.string().min(1).optional(),
   sourcePath: z.string().min(1).optional(),
@@ -68,6 +77,7 @@ export const qaExchangeSchema = z.object({
   answer: z.string().min(1),
   citations: z.array(citationReferenceSchema),
   createdAt: z.string().datetime(),
+  followUp: z.string().optional(),
   answerSource: z.literal("notebooklm")
 });
 

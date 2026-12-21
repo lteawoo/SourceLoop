@@ -527,3 +527,14 @@ Remaining known risks:
 - NotebookLM DOM and selector changes can break browser automation
 - citation capture is still weaker than the visible NotebookLM UI
 - markdown note aesthetics can still be improved further
+
+## Citation acceptance checks
+
+Use an isolated vault and a test notebook. Never use a live research archive as a fixture.
+
+1. Run `pnpm build` and `pnpm test`. Check both current and legacy URLs with `attach validate`.
+2. Import a text file, a PDF, a web page and three captioned videos. Wait for processing. Check sync character counts and verify each original URI against its managed import.
+3. Run `notebook-source sync --notebook <binding-id> --timestamps --json` twice. Expect stable source IDs and no duplicate blocks. Some videos have no accessible captions. In those cases expect source links without inferred times.
+4. Ask ten questions, including a mixed-source question. Verify that completed exchanges contain final text, that hidden markers expand and that each excerpt matches its own source. Test interruption and resume separately with fixtures.
+5. In Obsidian open the vault in reading view. Click numbered links from the answer, brief and outline. Confirm that the quoted passage flashes and that any playback link opens the expected video at the first matching cue.
+6. For the seven previously recorded passages of video arj7oStGLkU the reference cue starts in seconds are 0, 77, 147, 433, 517, 744 and 820. Compare the same passages. A new model response can select different evidence.

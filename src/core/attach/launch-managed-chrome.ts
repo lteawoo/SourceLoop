@@ -156,7 +156,7 @@ export async function launchManagedChrome(
     "--no-default-browser-check",
     ...DEFAULT_MANAGED_CHROME_LAUNCH_ARGS,
     ...(input.launchArgs ?? reusableTarget?.launchArgs ?? []),
-    "https://notebooklm.google.com/"
+    "https://notebook.google.com/"
   ];
 
   const processHandle = deps.spawnChromeProcess(executablePath, launchArgs);

@@ -5,6 +5,7 @@ export const NOTEBOOKLM_QUERY_INPUT_SELECTORS = [
 ] as const;
 
 export const NOTEBOOKLM_SUBMIT_SELECTORS = [
+  '[data-testid="chat-submit-button"] button',
   'button[aria-label*="Send" i]',
   'button[aria-label*="Submit" i]',
   'button[aria-label*="Ask" i]',
@@ -55,6 +56,8 @@ export const NOTEBOOKLM_CITATION_OVERFLOW_SELECTORS = [
 ] as const;
 
 export const NOTEBOOKLM_CITATION_POPOVER_SELECTORS = [
+  '.popover-card[role="dialog"][aria-label*="인용"]',
+  '.popover-card[role="dialog"][aria-label*="citation" i]',
   ".cdk-overlay-pane xap-inline-dialog-container[role='dialog'][aria-label*='인용']",
   ".cdk-overlay-pane xap-inline-dialog-container[role='dialog'][aria-label*='citation' i]",
   "xap-inline-dialog-container[role='dialog'][aria-label*='인용']",
@@ -62,6 +65,7 @@ export const NOTEBOOKLM_CITATION_POPOVER_SELECTORS = [
 ] as const;
 
 export const NOTEBOOKLM_CREATE_NOTEBOOK_SELECTORS = [
+  'button:has-text("노트북 만들기")',
   'button[aria-label*="Create" i]',
   'button[aria-label*="New notebook" i]',
   'button:has-text("Create")',
@@ -123,6 +127,7 @@ export const NOTEBOOKLM_INITIAL_SOURCE_INTAKE_SELECTORS = [
 ] as const;
 
 export const NOTEBOOKLM_IMPORT_SUBMIT_SELECTORS = [
+  '[data-testid="chat-submit-button"] button',
   'button[aria-label*="삽입"]',
   'button[aria-label*="Insert" i]',
   'button:has-text("삽입")',
@@ -154,4 +159,4 @@ export const NOTEBOOKLM_IMPORT_SUCCESS_CANDIDATE_SELECTORS = [
 ] as const;
 
 export const NOTEBOOKLM_THINKING_SELECTOR = "div.thinking-message";
-export const NOTEBOOKLM_DEFAULT_URL = "https://notebooklm.google.com/";
+export const NOTEBOOKLM_DEFAULT_URL = "https://notebook.google.com/";
