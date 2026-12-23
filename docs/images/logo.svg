@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none" role="img" aria-labelledby="title">
+  <title id="title">SourceLoop</title>
+  <rect width="96" height="96" rx="24" fill="#101A32"/>
+  <g stroke-width="9" stroke-linecap="round">
+    <path d="M62 24H40a19 19 0 0 0-19 19v0a19 19 0 0 0 19 19h5" stroke="#9D9AFF"/>
+    <path d="M34 72h22a19 19 0 0 0 19-19v0a19 19 0 0 0-19-19h-5" stroke="#53E5C4"/>
+  </g>
+  <circle cx="62" cy="24" r="6" fill="#9D9AFF"/>
+  <circle cx="34" cy="72" r="6" fill="#53E5C4"/>
+  <circle cx="48" cy="48" r="5" fill="white"/>
+</svg>

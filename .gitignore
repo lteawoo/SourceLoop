@@ -5,3 +5,5 @@ coverage
 tmp
 .idea
 .sourceloop
+
+/examples/sample-vault/.obsidian/
